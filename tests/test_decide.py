@@ -60,6 +60,17 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(len(sells), 1)
         self.assertEqual(sells[0]["why"], "signal_flip")
 
+    def test_neutral_score_does_not_exit(self):
+        # A very mild downtrend whose score sits inside the neutral band (direction 0)
+        # must NOT close a long: that is hysteresis, not a reversal.
+        from strategy import signals
+        neutral = [0.4 * (0.9998 ** i) * (1.002 if i % 2 == 0 else 0.998) for i in range(80)]
+        self.assertEqual(signals.trend_direction(signals.momentum_score(neutral, 24, 24), risk.TREND_THRESHOLD), 0)
+        positions = {"A_YES.POLYMARKET": {"symbol": "A_YES.POLYMARKET", "qty": "100", "mark_price": str(neutral[-1])}}
+        intents = bot.decide(positions, {"A_YES.POLYMARKET": neutral}, 100_000.0, {"A_YES.POLYMARKET": neutral[-1]})
+        sells = [i for i in intents if i["symbol"] == "A_YES.POLYMARKET" and i.get("close")]
+        self.assertEqual(sells, [])
+
     def test_no_duplicate_entry_for_held(self):
         positions = {"A_YES.POLYMARKET": {"symbol": "A_YES.POLYMARKET", "qty": "100", "mark_price": "0.40"}}
         intents = bot.decide(positions, {"A_YES.POLYMARKET": UP}, 100_000.0, {"A_YES.POLYMARKET": 0.40})
